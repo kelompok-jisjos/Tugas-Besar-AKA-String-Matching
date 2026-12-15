@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Naive String Matching: Iteratif vs Rekursif | Amazon Products 2023</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { colors: { ink: '#12263A', iter: '#0F766E', rec: '#6D28D9' } } } }</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-100 text-ink" data-theme="light">
+  <header class="hero-header bg-ink text-white">
+    <div class="relative z-10 max-w-6xl mx-auto px-4 py-12 md:py-14">
+      <div class="flex items-start justify-between gap-4">
+        <h1 class="text-3xl md:text-5xl font-extrabold leading-tight max-w-3xl">Analisis Perbandingan Naive String Matching (Iteratif vs Rekursif) pada Pencarian Produk Amazon</h1>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Ganti ke mode gelap" aria-pressed="false">
+          <svg class="theme-icon theme-icon-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="#e3e3e3" aria-hidden="true">
+            <path d="M7,18q-2.5,0-4.25-1.75T1,12T2.75,7.75T7,6H17q2.5,0 4.25,1.75T23,12t-1.75,4.25T17,18H7Zm0-2H17q1.65,0 2.83-1.18T21,12T19.83,9.17T17,8H7Q5.35,8 4.18,9.17T3,12t1.17,2.82T7,16Zm2.13-1.88Q10,13.25 10,12T9.13,9.88T7,9T4.88,9.88T4,12t0.88,2.13T7,15t2.13-0.88ZM12,12Z"/>
+          </svg>
+          <svg class="theme-icon theme-icon-on" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="#e3e3e3" aria-hidden="true">
+            <path d="M7,18q-2.5,0-4.25-1.75T1,12T2.75,7.75T7,6H17q2.5,0 4.25,1.75T23,12t-1.75,4.25T17,18H7Zm0-2H17q1.65,0 2.83-1.18T21,12T19.83,9.17T17,8H7Q5.35,8 4.18,9.17T3,12t1.17,2.82T7,16Zm12.13-1.88Q20,13.25 20,12T19.13,9.88T17,9T14.88,9.88T14,12t0.88,2.13T17,15t2.13-0.88ZM12,12Z"/>
+          </svg>
+        </button>
+      </div>
+      <p class="mt-3 text-slate-300 max-w-2xl">Mencari kata kunci pada nama dan kategori produk. Kompleksitas waktu terburuk O(n · m), dengan n panjang teks produk dan m panjang kata kunci.</p>
+      <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <a class="underline text-cyan-300" href="https://www.kaggle.com/datasets/asaniczka/amazon-products-dataset-2023-1-4m-products" target="_blank" rel="noopener">Amazon Products Dataset 2023 (Kaggle)</a>
+        <span id="dsInfo" class="text-slate-300"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-[320px_1fr] gap-6">
+    <aside id="panel" class="lg:sticky lg:top-4 self-start bg-white rounded-lg border border-slate-200 p-4 space-y-4">
+      <div>
+        <label class="lbl" for="kw">Kata kunci</label>
+        <input id="kw" class="field" value="wireless bluetooth" autocomplete="off">
+        <div class="grid grid-cols-2 gap-2 mt-2">
+          <button id="bestBtn" class="btn text-sm" title="Karakter pertama jarang muncul: pergeseran sangat cepat">Preset best case</button>
+          <button id="worstBtn" class="btn text-sm" title="Teks aaa…a dengan pola aaa…ab: hampir cocok sampai karakter terakhir">Preset worst case</button>
+        </div>
+      </div>
+      <div>
+        <label class="lbl" for="mode">Mode eksekusi</label>
+        <select id="mode" class="field">
+          <option value="both" selected>Bandingkan keduanya (iteratif vs rekursif)</option>
+          <option value="iter">Iteratif saja</option>
+          <option value="rec">Rekursif saja</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" for="size">Ukuran input (N produk)</label>
+        <select id="size" class="field">
+          <option>10</option><option>50</option><option>100</option><option>500</option>
+          <option selected>1000</option><option>5000</option><option>10000</option>
+          <option value="custom">Kustom…</option>
+        </select>
+        <input id="customN" type="number" min="1" value="2500" class="field mt-2 hidden" aria-label="Ukuran input kustom">
+      </div>
+      <div>
+        <label class="lbl" for="dataMode">Data uji</label>
+        <select id="dataMode" class="field">
+          <option value="real" selected>Produk Amazon (realistis)</option>
+          <option value="stress">Teks stres (aaa…a, 200 karakter)</option>
+        </select>
+      </div>
+      <div class="space-y-2">
+        <button id="runBtn" class="btn btn-primary w-full">Jalankan pengujian</button>
+        <button id="multiBtn" class="btn w-full">Jalankan benchmark multi-input (10 s.d. 10.000)</button>
+        <label class="btn w-full block text-sm">Unggah CSV Kaggle (opsional)<input id="csv" type="file" accept=".csv" class="hidden"></label>
+      </div>
+      <p id="status" class="text-sm text-slate-600" role="status"></p>
+    </aside>
+
+    <div class="space-y-6 min-w-0">
+      <section class="bg-white rounded-lg border border-slate-200 p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-bold text-lg">Grafik running time</h2>
+          <label class="text-sm flex items-center gap-2"><input type="checkbox" id="logX" checked> Skala logaritmik pada sumbu-X</label>
+        </div>
+        <div class="relative h-72 mt-2"><canvas id="chart"></canvas></div>
+        <p id="summary" class="mt-2 text-sm text-slate-600"></p>
+      </section>
+
+      <section class="bg-white rounded-lg border border-slate-200 p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="font-bold text-lg">Tabel perbandingan running time</h2>
+          <div class="flex gap-2"><button id="csvBtn" class="btn text-sm">Export hasil ke CSV</button><button id="resetBtn" class="btn text-sm">Reset tabel</button></div>
+        </div>
+        <div class="scroll mt-2">
+          <table class="res">
+            <thead><tr><th>Ukuran data (N produk)</th><th>Total karakter (n)</th><th>Panjang keyword (m)</th><th>Produk cocok</th><th>Waktu iteratif (ms)</th><th>Waktu rekursif (ms)</th><th>Selisih / rasio performa</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="bg-white rounded-lg border border-slate-200 p-4">
+        <h2 class="font-bold text-lg">Pratinjau hasil pencarian produk</h2>
+        <p id="matchInfo" class="text-sm text-slate-600"></p>
+        <ul id="preview" class="divide-y divide-slate-200 mt-2"></ul>
+      </section>
+    </div>
+  </main>
+
+  <section class="max-w-6xl mx-auto px-4 pb-10">
+    <div class="bg-white rounded-lg border border-slate-200 p-5 grid md:grid-cols-2 gap-6 text-sm leading-relaxed">
+      <div>
+        <h2 class="font-bold text-lg mb-2">Analisis teoritis</h2>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Worst case O(n · m): di setiap posisi geser, pola cocok hingga karakter terakhir lalu gagal (teks aaa…a, pola aaa…ab).</li>
+          <li>Best case Ω(n): karakter pertama pola langsung tidak cocok di setiap posisi, sekitar n − m + 1 perbandingan.</li>
+          <li>Untuk N produk dengan panjang teks rata-rata n̄, total kerja O(N · n̄ · m), sehingga kurva terhadap N tumbuh linear.</li>
+          <li>Iteratif memakai ruang tambahan O(1). Rekursif menambah satu frame call stack per posisi geser, sehingga ruangnya O(n) per teks.</li>
+          <li>Rekursi dijalankan per teks produk, bukan pada satu string gabungan, agar tidak terjadi RangeError: Maximum call stack size exceeded.</li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="font-bold text-lg mb-2">Analisis empiris</h2>
+        <p id="analysis">Jalankan benchmark multi-input untuk melihat perbandingan.</p>
+        <p class="mt-2 text-slate-600">Waktu adalah median dari 3 kali pengukuran dengan performance.now(). Hasil dapat berbeda antar browser dan perangkat karena JIT dan garbage collection, jadi bandingkan rasionya, bukan angka mutlaknya.</p>
+      </div>
+    </div>
+  </section>
+
+  <script src="dataset.js"></script>
+  <script src="algorithms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
