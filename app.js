@@ -94,8 +94,8 @@ function renderPreview(N) {
   const re = new RegExp('(' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
   const hl = s => s.split(re).map((x, i) => (i % 2 ? `<mark>${esc(x)}</mark>` : esc(x))).join('');
   $('preview').innerHTML = found.length
-    ? found.slice(0, 12).map(p => `<li class="py-2"><p class="font-semibold">${hl(p.title)}</p><p class="text-sm text-slate-500">${esc(p.asin)}, ${hl(p.category)}, $${p.price}, ${p.stars} bintang</p></li>`).join('')
-    : '<li class="empty">Tidak ada produk yang cocok dengan kata kunci ini.</li>';
+    ? found.slice(0, 12).map(p => `<li class="py-2"><p class="font-semibold">${hl(p.title)}</p><p class="text-sm text-slate-500">${[esc(p.asin), hl(p.category), '$' + p.price, p.stars + ' bintang'].filter(Boolean).join(', ')}</p></li>`).join('')
+    : `<li class="empty">Tidak ada produk yang cocok pada ${nf(Math.min(N, items.length))} produk pertama. Coba kata kunci lain, perbesar ukuran input, atau unggah CSV Kaggle asli.</li>`;
 }
 
 function exportCSV() {
@@ -128,18 +128,24 @@ $('kw').oninput = () => renderPreview(readN());
 $('dataMode').onchange = () => renderPreview(readN());
 $('bestBtn').onclick = () => { $('kw').value = 'ZebraQuantum'; $('dataMode').value = 'real'; renderPreview(readN()); setStatus('Best case: karakter pertama "z" hampir tidak pernah cocok.'); };
 $('worstBtn').onclick = () => { $('kw').value = 'a'.repeat(19) + 'b'; $('dataMode').value = 'stress'; renderPreview(readN()); setStatus('Worst case: teks "a" × 200 dengan pola "a" × 19 + "b".'); };
+const CSV_LIMIT = 30 * 1024 * 1024; // file besar: baca 30 MB pertama saja (puluhan ribu baris)
 $('csv').onchange = e => {
   const file = e.target.files[0];
   if (!file) return;
-  const rd = new FileReader();
+  const big = file.size > CSV_LIMIT, rd = new FileReader();
+  setStatus('Membaca file …');
+  rd.onerror = () => setStatus('Gagal membaca file.');
   rd.onload = () => {
-    const p = csvToProducts(rd.result);
-    if (!p.length) return setStatus('CSV tidak valid: kolom "title" tidak ditemukan.');
+    let txt = rd.result;
+    if (big) txt = txt.slice(0, txt.lastIndexOf('\n')); // buang baris terakhir yang terpotong
+    const p = csvToProducts(txt);
+    if (!p.length) return setStatus(!p.headers ? 'File kosong atau gagal dibaca.' : p.headers.includes('title') ? 'Tidak ada baris produk yang valid.' : `Kolom "title" tidak ditemukan. Kolom terbaca: ${p.headers.slice(0, 8).join(', ')}.`);
     items = p; srcName = file.name; setInfo();
-    setStatus(`${nf(p.length)} produk dimuat dari ${file.name}.`);
+    setStatus(`${nf(p.length)} produk dimuat dari ${file.name}${big ? ' (30 MB pertama)' : ''}.`);
     renderPreview(Math.min(1000, items.length));
   };
-  rd.readAsText(file);
+  rd.readAsText(big ? file.slice(0, CSV_LIMIT) : file);
+  e.target.value = '';
 };
 
 setInfo(); render(); renderPreview(1000); setTheme('light');
