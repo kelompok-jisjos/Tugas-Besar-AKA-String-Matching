@@ -13,8 +13,14 @@ const CATALOG = {
   'Home & Kitchen': ['Stainless Steel Water Bottle', 'Air Fryer', 'Coffee Maker', 'Non-Stick Frying Pan', 'Vacuum Storage Bags', 'LED Desk Lamp', 'Memory Foam Pillow', 'Knife Set'],
   'Sports & Outdoors': ['Yoga Mat', 'Resistance Bands', 'Camping Tent', 'Hiking Backpack', 'Adjustable Dumbbell', 'Running Belt'],
   'Beauty & Personal Care': ['Vitamin C Serum', 'Electric Toothbrush', 'Hair Dryer', 'Face Moisturizer', 'Beard Trimmer'],
-  'Toys & Games': ['Building Blocks Set', 'Puzzle 1000 Pieces', 'Remote Control Car', 'Board Game'],
-  'Office Products': ['Gel Pens', 'Desk Organizer', 'Notebook Planner', 'Label Maker']
+  'Toys & Games': ['Building Blocks Set', 'Puzzle 1000 Pieces', 'Remote Control Car', 'Board Game', 'Die-Cast Toy Cars Set'],
+  'Office Products': ['Gel Pens', 'Desk Organizer', 'Notebook Planner', 'Label Maker'],
+  'Automotive': ['Car Phone Mount for Cars and Trucks', 'Motorcycle Helmet', 'Motorcycle Gloves', 'Motorcycle Cover for Scooters', 'Dash Cam for Cars', 'Car Seat Covers', 'Car Floor Mats', 'Tire Pressure Gauge', 'Portable Car Vacuum Cleaner', 'Jump Starter for Cars and Motorcycles', 'Motorcycle Phone Holder', 'Car Wash Kit'],
+  'Pet Supplies': ['Dog Leash', 'Cat Litter Box', 'Pet Water Fountain', 'Dog Chew Toys', 'Cat Scratching Post'],
+  'Tools & Home Improvement': ['Cordless Drill', 'Screwdriver Set', 'Laser Measure', 'LED Work Light', 'Tool Bag'],
+  'Clothing & Accessories': ['Running Shoes', 'Cotton T-Shirt', 'Winter Jacket', 'Leather Wallet', 'Sunglasses'],
+  'Baby Products': ['Baby Monitor', 'Diaper Bag', 'Baby Bottle Set', 'Stroller Organizer'],
+  'Garden & Outdoor': ['Garden Hose', 'Solar Garden Lights', 'Pruning Shears', 'Patio Chair Cushion']
 };
 const BRANDS = ['Anker', 'Nimbus', 'Orvia', 'Kestrel', 'Lumio', 'Vantec', 'Brightway', 'Hexa', 'Solara', 'Pinecrest', 'Mirage', 'Tandem'];
 const ADJ = ['Wireless', 'Pro', 'Premium', 'Compact', 'Waterproof', 'Ergonomic', 'Rechargeable', 'Lightweight', 'Heavy Duty', 'Smart', 'Portable', 'Ultra'];
@@ -36,13 +42,13 @@ function generateDataset(N = 10000) {
   });
 }
 
-function parseCSV(str) {
+function parseCSV(str, d = ',') {
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < str.length; i++) {
     const c = str[i];
     if (q) { if (c === '"') { if (str[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
     else if (c === '"') q = true;
-    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === d) { row.push(f); f = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && str[i + 1] === '\n') i++; row.push(f); f = ''; rows.push(row); row = []; }
     else f += c;
   }
@@ -50,15 +56,21 @@ function parseCSV(str) {
   return rows;
 }
 
-// Membaca CSV Kaggle (kolom: asin, title, stars, price, categoryName, ...). Maks. 100.000 baris.
+// Membaca CSV Kaggle (kolom: asin, title, stars, price, ...). Pemisah (, ; tab) dideteksi otomatis.
+// Hasil berupa array produk; properti `.headers` berisi nama kolom yang terbaca (untuk pesan error).
 function csvToProducts(str, limit = 100000) {
-  const rows = parseCSV(str.replace(/^\ufeff/, ''));
-  if (rows.length < 2) return [];
+  str = str.replace(/^\ufeff/, '');
+  const nl = str.search(/[\r\n]/), head = nl < 0 ? str : str.slice(0, nl);
+  const delim = [',', ';', '\t'].reduce((b, d) => (head.split(d).length > head.split(b).length ? d : b), ',');
+  const rows = parseCSV(str, delim), out = [];
+  if (!rows.length) return out;
   const h = rows[0].map(x => x.trim().toLowerCase());
-  const t = h.indexOf('title'), a = h.indexOf('asin'), p = h.indexOf('price'), s = h.indexOf('stars');
-  const c = h.findIndex(x => x === 'categoryname' || x === 'category');
-  if (t < 0) return [];
-  return rows.slice(1, limit + 1).filter(r => r[t]).map(r => makeProduct(r[a] || '', r[t], r[c] || '', parseFloat(r[p]) || 0, parseFloat(r[s]) || 0));
+  out.headers = h;
+  const t = h.indexOf('title'), a = h.indexOf('asin'), p = h.indexOf('price'), s2 = h.indexOf('stars');
+  const c = h.findIndex(x => x === 'categoryname' || x === 'category' || x === 'category_name');
+  if (t < 0) return out;
+  rows.slice(1, limit + 1).forEach(r => { if (r[t]) out.push(makeProduct(r[a] || '', r[t], r[c] || '', parseFloat(r[p]) || 0, parseFloat(r[s2]) || 0)); });
+  return out;
 }
 
 if (typeof module !== 'undefined') module.exports = { generateDataset, csvToProducts };
